@@ -55,6 +55,64 @@ class BuildSiteTests(unittest.TestCase):
             self.assertEqual([article.title for article in articles], ["A Chosen Title", "New Note"])
             page = output / "articles" / "chosen-title" / "index.html"
             self.assertIn("A hand-written summary.", page.read_text(encoding="utf-8"))
+            self.assertIn("article-layout", page.read_text(encoding="utf-8"))
+
+    def test_long_articles_get_a_linked_table_of_contents(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "documents"
+            output = Path(temporary) / "published"
+            source.mkdir()
+            (source / "long-note.md").write_text(
+                "# Long note\n\n"
+                "## First chapter\n\nSome text.\n\n"
+                "### A detail\n\nMore text.\n\n"
+                "## Second chapter\n\nSome text.\n\n"
+                "## Third chapter\n\nSome text.\n",
+                encoding="utf-8",
+            )
+
+            build_site(source, output)
+
+            page = (output / "articles" / "long-note" / "index.html").read_text(encoding="utf-8")
+            self.assertIn('class="article-layout article-layout--toc"', page)
+            self.assertIn('href="#first-chapter"', page)
+            self.assertIn('id="first-chapter"', page)
+
+    def test_long_numbered_outlines_become_navigable_sections(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "documents"
+            output = Path(temporary) / "published"
+            source.mkdir()
+            (source / "outline.md").write_text(
+                "Introductory note.\n\n"
+                "1. First section\n\nFirst section text.\n\n"
+                "2. Second section\n\nSecond section text.\n\n"
+                "3. Third section\n\nThird section text.\n\n"
+                "4. Fourth section\n\nFourth section text.\n",
+                encoding="utf-8",
+            )
+
+            build_site(source, output)
+
+            page = (output / "articles" / "outline" / "index.html").read_text(encoding="utf-8")
+            self.assertIn('href="#1-first-section"', page)
+            self.assertIn('id="1-first-section"', page)
+
+    def test_lead_summary_is_not_repeated_at_the_start_of_the_article(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "documents"
+            output = Path(temporary) / "published"
+            source.mkdir()
+            (source / "note.md").write_text(
+                "# Note\n\nA short lead used as the description.\n\n## Details\n\nFull article text.\n",
+                encoding="utf-8",
+            )
+
+            build_site(source, output)
+
+            page = (output / "articles" / "note" / "index.html").read_text(encoding="utf-8")
+            body = page.split('<article class="prose">', 1)[1].split("</article>", 1)[0]
+            self.assertNotIn("A short lead used as the description.", body)
 
     def test_duplicate_slugs_fail_instead_of_overwriting_articles(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

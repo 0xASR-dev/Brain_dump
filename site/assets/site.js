@@ -1,10 +1,13 @@
 (() => {
   const root = document.documentElement;
+  const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const searchInput = document.querySelector("[data-search-input]");
-  const cards = [...document.querySelectorAll("[data-card]")];
+  const entries = [...document.querySelectorAll("[data-card]")];
+  const filterButtons = [...document.querySelectorAll("[data-filter-category]")];
   const emptyState = document.querySelector("[data-empty]");
-  const clearFilter = document.querySelector("[data-clear-filter]");
+  const status = document.querySelector("[data-results-status]");
   let activeCategory = "";
+  let lenis;
 
   document.querySelectorAll("[data-theme-toggle]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -18,33 +21,30 @@
   const updateArchive = () => {
     const query = searchInput?.value.trim().toLocaleLowerCase() ?? "";
     let visibleCount = 0;
-    cards.forEach((card) => {
-      const matchesText = card.dataset.search.includes(query);
-      const matchesCategory = !activeCategory || card.dataset.category === activeCategory;
-      const visible = matchesText && matchesCategory;
-      card.hidden = !visible;
+    entries.forEach((entry) => {
+      const matchesQuery = entry.dataset.search.includes(query);
+      const matchesCategory = !activeCategory || entry.dataset.category === activeCategory;
+      const visible = matchesQuery && matchesCategory;
+      entry.hidden = !visible;
       visibleCount += Number(visible);
     });
+    filterButtons.forEach((button) => {
+      const isActive = button.dataset.filterCategory === activeCategory;
+      button.classList.toggle("is-active", isActive);
+      button.setAttribute("aria-pressed", String(isActive));
+    });
     if (emptyState) emptyState.hidden = visibleCount > 0;
-    if (clearFilter) clearFilter.hidden = !activeCategory && !query;
+    if (status) {
+      status.textContent = `${visibleCount} ${visibleCount === 1 ? "note" : "notes"} shown`;
+    }
   };
 
   searchInput?.addEventListener("input", updateArchive);
-
-  document.querySelectorAll("[data-filter-category]").forEach((link) => {
-    link.addEventListener("click", () => {
-      activeCategory = link.dataset.filterCategory;
-      if (searchInput) searchInput.value = "";
+  filterButtons.forEach((button) => {
+    button.addEventListener("click", () => {
+      activeCategory = button.dataset.filterCategory;
       updateArchive();
-      document.querySelector("#archive")?.scrollIntoView({ behavior: "smooth" });
     });
-  });
-
-  clearFilter?.addEventListener("click", () => {
-    activeCategory = "";
-    if (searchInput) searchInput.value = "";
-    updateArchive();
-    searchInput?.focus();
   });
 
   document.addEventListener("keydown", (event) => {
@@ -60,95 +60,85 @@
     }
   });
 
-  const slides = [...document.querySelectorAll("[data-slide]")];
-  const carouselCount = document.querySelector("[data-carousel-count]");
-  if (slides.length) {
-    let currentSlide = 0;
-    const updateCarousel = () => {
-      slides.forEach((slide, index) => {
-        slide.hidden = index !== currentSlide;
-      });
-      if (carouselCount) {
-        carouselCount.textContent = `${String(currentSlide + 1).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}`;
+  const progress = document.querySelector("[data-reading-progress]");
+  const updateReadingProgress = () => {
+    if (!progress) return;
+    const available = document.documentElement.scrollHeight - window.innerHeight;
+    const fraction = available > 0 ? window.scrollY / available : 0;
+    progress.style.width = `${Math.max(0, Math.min(1, fraction)) * 100}%`;
+  };
+  window.addEventListener("scroll", updateReadingProgress, { passive: true });
+  window.addEventListener("resize", updateReadingProgress, { passive: true });
+
+  if (!reducedMotion && window.Lenis && window.gsap && window.ScrollTrigger) {
+    const gsap = window.gsap;
+    const ScrollTrigger = window.ScrollTrigger;
+    gsap.registerPlugin(ScrollTrigger);
+    lenis = new window.Lenis({
+      autoRaf: false,
+      smoothWheel: true,
+      syncTouch: false,
+      lerp: 0.1,
+    });
+    const tick = (time) => lenis.raf(time * 1000);
+    lenis.on("scroll", () => {
+      ScrollTrigger.update();
+      updateReadingProgress();
+    });
+    gsap.ticker.add(tick);
+    gsap.ticker.lagSmoothing(0);
+
+    const heroTitle = document.querySelector("[data-hero-title]");
+    if (heroTitle) {
+      gsap.fromTo(
+        heroTitle,
+        { clipPath: "inset(0 100% 0 0)" },
+        { clipPath: "inset(0 0% 0 0)", duration: 0.9, ease: "power3.out", delay: 0.1 },
+      );
+    }
+
+    const archiveTitle = document.querySelector("[data-archive-title]");
+    if (archiveTitle) {
+      gsap.fromTo(
+        archiveTitle,
+        { clipPath: "inset(0 0 100% 0)" },
+        {
+          clipPath: "inset(0 0 0% 0)",
+          duration: 0.65,
+          ease: "power3.out",
+          scrollTrigger: {
+            trigger: archiveTitle,
+            start: "top 88%",
+            once: true,
+          },
+        },
+      );
+    }
+
+    const refresh = () => ScrollTrigger.refresh();
+    window.addEventListener("load", refresh, { once: true });
+    document.fonts?.ready.then(refresh);
+
+    const handleVisibility = () => {
+      if (document.hidden) {
+        lenis.stop();
+      } else {
+        lenis.start();
+        ScrollTrigger.refresh();
       }
     };
-    document.querySelector("[data-carousel-prev]")?.addEventListener("click", () => {
-      currentSlide = (currentSlide + slides.length - 1) % slides.length;
-      updateCarousel();
-    });
-    document.querySelector("[data-carousel-next]")?.addEventListener("click", () => {
-      currentSlide = (currentSlide + 1) % slides.length;
-      updateCarousel();
-    });
-    const controls = document.querySelector("[data-carousel-controls]");
-    if (controls) controls.hidden = slides.length < 2;
-    updateCarousel();
-  }
-
-  const progress = document.querySelector("[data-reading-progress]");
-  if (progress) {
-    let scheduled = false;
-    const updateProgress = () => {
-      const available = document.documentElement.scrollHeight - window.innerHeight;
-      const fraction = available > 0 ? window.scrollY / available : 0;
-      progress.style.width = `${Math.max(0, Math.min(1, fraction)) * 100}%`;
-      scheduled = false;
-    };
+    document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener(
-      "scroll",
+      "pagehide",
       () => {
-        if (!scheduled) {
-          window.requestAnimationFrame(updateProgress);
-          scheduled = true;
-        }
+        document.removeEventListener("visibilitychange", handleVisibility);
+        gsap.ticker.remove(tick);
+        lenis.destroy();
       },
-      { passive: true },
+      { once: true },
     );
-    updateProgress();
   }
 
-  const motionIsReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const revealedText = document.querySelector("[data-scrub-text]");
-  if (revealedText && !motionIsReduced && window.gsap && window.ScrollTrigger) {
-    window.gsap.registerPlugin(window.ScrollTrigger);
-    const text = revealedText.textContent.trim();
-    revealedText.setAttribute("aria-label", text);
-    revealedText.setAttribute("aria-live", "off");
-    revealedText.setAttribute("aria-hidden", "false");
-    revealedText.replaceChildren(
-      ...text.split(/\s+/).map((word, index) => {
-        const span = document.createElement("span");
-        span.dataset.word = String(index);
-        span.setAttribute("aria-hidden", "true");
-        span.textContent = `${word} `;
-        return span;
-      }),
-    );
-    window.gsap.to(revealedText.querySelectorAll("[data-word]"), {
-      opacity: 1,
-      ease: "none",
-      stagger: 0.08,
-      scrollTrigger: {
-        trigger: revealedText,
-        start: "top 82%",
-        end: "bottom 48%",
-        scrub: 0.7,
-      },
-    });
-
-    const pinnedTitle = document.querySelector("[data-pin-title]");
-    const gallery = document.querySelector("[data-scroll-gallery]");
-    if (pinnedTitle && gallery && window.gsap.matchMedia) {
-      const responsiveMotion = window.gsap.matchMedia();
-      responsiveMotion.add("(min-width: 681px)", () => {
-        window.ScrollTrigger.create({
-          trigger: gallery,
-          pin: pinnedTitle,
-          start: "top top+=46",
-          end: "bottom bottom",
-          invalidateOnRefresh: true,
-        });
-      });
-    }
-  }
+  updateArchive();
+  updateReadingProgress();
 })();

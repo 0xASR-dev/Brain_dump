@@ -31,6 +31,7 @@ class Article:
     category: str
     date: datetime | None
     body: str
+    table_of_contents: str
     reading_minutes: int
 
 
@@ -133,29 +134,74 @@ def _slug_from(filename: str) -> str:
     return slug or "article"
 
 
+def _promote_numbered_sections(text: str) -> str:
+    lines = text.splitlines()
+    pattern = re.compile(r"^\s*(\d{1,2})\.\s+(.+?)\s*$")
+    selected: dict[int, str] = {}
+    expected = 1
+
+    for index, line in enumerate(lines):
+        match = pattern.match(line)
+        if not match or int(match.group(1)) != expected:
+            continue
+        selected[index] = f"## {match.group(1)}. {match.group(2)}"
+        expected += 1
+
+    if expected < 5:
+        return text
+
+    for index, heading in selected.items():
+        lines[index] = heading
+    return "\n".join(lines)
+
+
 def _article_from(path: Path) -> Article:
     original = path.read_text(encoding="utf-8")
     metadata, body = _front_matter(original)
     title = _title_from(path.name, body, metadata)
     heading = re.compile(r"^\s*#\s+.+?\s*#*\s*(?:\r?\n|$)")
     article_body = heading.sub("", body, count=1)
-    rendered = markdown.markdown(article_body, extensions=MARKDOWN_EXTENSIONS)
+    description = _description_from(body, metadata)
+    if "description" not in metadata:
+        lead = re.match(r"\s*(.+?)(?:\n\s*\n|\Z)", article_body, flags=re.DOTALL)
+        if lead:
+            lead_text = re.sub(r"[`*_~]", "", lead.group(1))
+            lead_text = re.sub(r"\s+", " ", lead_text).strip()
+            if lead_text == description:
+                article_body = article_body[lead.end() :].lstrip()
+    article_body = _promote_numbered_sections(article_body)
+    renderer = markdown.Markdown(
+        extensions=[*MARKDOWN_EXTENSIONS, "toc"],
+        extension_configs={"toc": {"toc_depth": "2-3"}},
+    )
+    rendered = renderer.convert(article_body)
+    heading_count = len(re.findall(r"^#{2,3}\s", article_body, flags=re.MULTILINE))
+    table_of_contents = (
+        f'<details class="article-toc"><summary>On this page</summary>{renderer.toc}</details>'
+        if heading_count >= 4
+        else ""
+    )
     word_count = len(re.findall(r"\b[\w'-]+\b", re.sub(r"<[^>]+>", " ", article_body)))
     slug = metadata.get("slug") or _slug_from(path.name)
     return Article(
         source=path,
         slug=slug,
         title=title,
-        description=_description_from(body, metadata),
+        description=description,
         category=_category_from(path.name, metadata),
         date=_date_from(path, metadata),
         body=rendered,
+        table_of_contents=table_of_contents,
         reading_minutes=max(1, (word_count + 219) // 220),
     )
 
 
 def _date_label(date: datetime | None) -> str:
     return date.strftime("%b %d, %Y") if date else "Date not set"
+
+
+def _date_iso(date: datetime | None) -> str:
+    return date.date().isoformat() if date else ""
 
 
 def _sort_timestamp(date: datetime | None) -> float:
@@ -177,33 +223,63 @@ def _render_card(article: Article, index: int, *, base: str) -> str:
     date = html.escape(_date_label(article.date))
     href = html.escape(base + _article_href(article), quote=True)
     return (
-        f'<article class="archive-card" data-card data-category="{category}" '
+        f'<article class="archive-entry" data-card data-category="{category}" '
         f'data-search="{html.escape((article.title + " " + article.description + " " + article.category).lower(), quote=True)}" '
-        f'style="--card-index: {index % 4}">'
-        f'<a class="archive-card__link" href="{href}">'
-        '<span class="archive-card__art" aria-hidden="true"><span></span></span>'
-        f'<span class="archive-card__meta"><span>{category}</span><time>{date}</time></span>'
-        f'<h3>{title}</h3><p>{description}</p>'
-        f'<span class="archive-card__read">{article.reading_minutes} min read <span aria-hidden="true">↗</span></span>'
+        f'style="--entry-index: {index}">'
+        f'<a class="archive-entry__link" href="{href}">'
+        f'<span class="archive-entry__index" aria-hidden="true">{index + 1:02}</span>'
+        '<span class="archive-entry__content">'
+        f'<span class="archive-entry__meta"><span>{category}</span><time datetime="{_date_iso(article.date)}">{date}</time></span>'
+        f'<span class="archive-entry__title">{title}</span>'
+        f'<span class="archive-entry__description">{description}</span>'
+        "</span>"
+        f'<span class="archive-entry__reading">{article.reading_minutes} min read</span>'
+        '<span class="archive-entry__arrow" aria-hidden="true">↗</span>'
         "</a></article>"
     )
 
 
-def _render_feature(article: Article, index: int, *, base: str) -> str:
-    title = html.escape(article.title)
-    description = html.escape(article.description)
-    category = html.escape(article.category)
-    date = html.escape(_date_label(article.date))
-    href = html.escape(base + _article_href(article), quote=True)
+def _render_filters(categories: list[str], articles: list[Article]) -> str:
+    filters = [
+        '<button class="filter-link is-active" type="button" data-filter-category="" aria-pressed="true">All notes</button>'
+    ]
+    for category in categories:
+        count = sum(article.category == category for article in articles)
+        value = html.escape(category, quote=True)
+        label = html.escape(category)
+        filters.append(
+            f'<button class="filter-link" type="button" data-filter-category="{value}" aria-pressed="false">'
+            f"{label}<span>{count:02}</span></button>"
+        )
+    return "".join(filters)
+
+
+def _article_navigation(article: Article, articles: list[Article]) -> str:
+    index = articles.index(article)
+    newer = articles[index - 1] if index > 0 else None
+    older = articles[index + 1] if index + 1 < len(articles) else None
+
+    links: list[str] = []
+    if older:
+        href = html.escape("../../" + _article_href(older), quote=True)
+        links.append(
+            f'<a class="article-neighbor" href="{href}"><span>Older note</span>'
+            f"<strong>{html.escape(older.title)}</strong></a>"
+        )
+    else:
+        links.append('<span class="article-neighbor article-neighbor--empty"></span>')
+    if newer:
+        href = html.escape("../../" + _article_href(newer), quote=True)
+        links.append(
+            f'<a class="article-neighbor article-neighbor--newer" href="{href}"><span>Newer note</span>'
+            f"<strong>{html.escape(newer.title)}</strong></a>"
+        )
+    else:
+        links.append('<span class="article-neighbor article-neighbor--empty"></span>')
     return (
-        f'<article class="feature-slide" data-slide{" hidden" if index else ""}>'
-        '<div class="feature-slide__art" aria-hidden="true"><span></span><i></i></div>'
-        '<div class="feature-slide__copy">'
-        f'<p class="eyebrow">{category}<span aria-hidden="true"> / </span>{date}</p>'
-        f'<h3><a href="{href}">{title}</a></h3>'
-        f'<p>{description}</p>'
-        f'<a class="text-link" href="{href}">Read the note <span aria-hidden="true">↗</span></a>'
-        "</div></article>"
+        '<nav class="article-neighbors" aria-label="More notes">'
+        + "".join(links)
+        + "</nav>"
     )
 
 
@@ -246,33 +322,20 @@ def build_site(source_dir: Path = ROOT, output_dir: Path = OUTPUT) -> list[Artic
     output_dir.mkdir(parents=True)
 
     categories = sorted({article.category for article in articles}, key=str.casefold)
-    category_items = "".join(
-        f'<a class="subject-link" href="#archive" data-filter-category="{html.escape(category, quote=True)}">'
-        f'{html.escape(category)}<span>{sum(item.category == category for item in articles):02}</span></a>'
-        for category in categories
-    )
-    marquee_items = "".join(
-        f'<span>{html.escape(category)}</span><i aria-hidden="true">·</i>' for category in categories
-    )
+    category_filters = _render_filters(categories, articles)
     cards = "".join(_render_card(article, index, base="./") for index, article in enumerate(articles))
-    features = "".join(_render_feature(article, index, base="./") for index, article in enumerate(articles[:3]))
     latest_href = "./" + _article_href(articles[0]) if articles else "#archive"
-    latest_label = html.escape(articles[0].title) if articles else "Browse the archive"
     archive_empty = (
-        '<p class="empty-state" data-empty>No Markdown documents found yet.</p>'
+        '<p class="empty-state" data-empty>No Markdown documents have been added yet.</p>'
         if not articles
-        else '<p class="empty-state" data-empty hidden>No notes match that search. Try another term.</p>'
+        else '<p class="empty-state" data-empty hidden>No notes match. Try another search or topic.</p>'
     )
     index_html = index_template.substitute(
         archive_cards=cards,
         archive_empty=archive_empty,
         article_count=f"{len(articles):02}",
-        category_items=category_items,
-        feature_items=features,
+        category_filters=category_filters,
         latest_href=html.escape(latest_href, quote=True),
-        latest_label=latest_label,
-        marquee_items=marquee_items or "<span>Fieldnotes</span>",
-        subject_count=f"{len(categories):02}",
     )
     (output_dir / "index.html").write_text(index_html, encoding="utf-8")
 
@@ -280,11 +343,15 @@ def build_site(source_dir: Path = ROOT, output_dir: Path = OUTPUT) -> list[Artic
         article_dir = output_dir / "articles" / article.slug
         article_dir.mkdir(parents=True, exist_ok=True)
         article_html = article_template.substitute(
+            article_layout_class=(
+                "article-layout article-layout--toc" if article.table_of_contents else "article-layout"
+            ),
             article_body=article.body,
             article_category=html.escape(article.category),
             article_date=html.escape(_date_label(article.date)),
             article_description=html.escape(article.description, quote=True),
-            article_reading_minutes=article.reading_minutes,
+            article_navigation=_article_navigation(article, articles),
+            article_table_of_contents=article.table_of_contents,
             article_title=html.escape(article.title),
             article_word_count=f"{article.reading_minutes} min read",
         )
