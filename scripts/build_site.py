@@ -82,7 +82,7 @@ def _description_from(body: str, metadata: dict[str, str]) -> str:
         plain = re.sub(r"\s+", " ", plain).strip()
         if plain:
             return plain if len(plain) <= 190 else plain[:187].rsplit(" ", 1)[0] + "..."
-    return "A document from the archive."
+    return "A prompt from this collection."
 
 
 def _category_from(filename: str, metadata: dict[str, str]) -> str:
@@ -98,7 +98,7 @@ def _category_from(filename: str, metadata: dict[str, str]) -> str:
         return "Plan"
     if "guide" in stem or "skills" in stem:
         return "Guide"
-    return "Note"
+    return "Prompt"
 
 
 def _date_from(path: Path, metadata: dict[str, str]) -> datetime | None:
@@ -241,7 +241,7 @@ def _render_card(article: Article, index: int, *, base: str) -> str:
 
 def _render_filters(categories: list[str], articles: list[Article]) -> str:
     filters = [
-        '<button class="filter-link is-active" type="button" data-filter-category="" aria-pressed="true">All notes</button>'
+        '<button class="filter-link is-active" type="button" data-filter-category="" aria-pressed="true">All prompts</button>'
     ]
     for category in categories:
         count = sum(article.category == category for article in articles)
@@ -263,7 +263,7 @@ def _article_navigation(article: Article, articles: list[Article]) -> str:
     if older:
         href = html.escape("../../" + _article_href(older), quote=True)
         links.append(
-            f'<a class="article-neighbor" href="{href}"><span>Older note</span>'
+            f'<a class="article-neighbor" href="{href}"><span>Older prompt</span>'
             f"<strong>{html.escape(older.title)}</strong></a>"
         )
     else:
@@ -271,13 +271,13 @@ def _article_navigation(article: Article, articles: list[Article]) -> str:
     if newer:
         href = html.escape("../../" + _article_href(newer), quote=True)
         links.append(
-            f'<a class="article-neighbor article-neighbor--newer" href="{href}"><span>Newer note</span>'
+            f'<a class="article-neighbor article-neighbor--newer" href="{href}"><span>Newer prompt</span>'
             f"<strong>{html.escape(newer.title)}</strong></a>"
         )
     else:
         links.append('<span class="article-neighbor article-neighbor--empty"></span>')
     return (
-        '<nav class="article-neighbors" aria-label="More notes">'
+        '<nav class="article-neighbors" aria-label="More prompts">'
         + "".join(links)
         + "</nav>"
     )
@@ -326,9 +326,9 @@ def build_site(source_dir: Path = ROOT, output_dir: Path = OUTPUT) -> list[Artic
     cards = "".join(_render_card(article, index, base="./") for index, article in enumerate(articles))
     latest_href = "./" + _article_href(articles[0]) if articles else "#archive"
     archive_empty = (
-        '<p class="empty-state" data-empty>No Markdown documents have been added yet.</p>'
+        '<p class="empty-state" data-empty>No prompts have been added yet.</p>'
         if not articles
-        else '<p class="empty-state" data-empty hidden>No notes match. Try another search or topic.</p>'
+        else '<p class="empty-state" data-empty hidden>No prompts match. Try another search or topic.</p>'
     )
     index_html = index_template.substitute(
         archive_cards=cards,

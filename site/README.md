@@ -1,4 +1,6 @@
-# Fieldnotes site
+# Brain dumps
+
+Brain dumps is a personal collection of prompts used in my work. The site copy describes that collection and its Markdown source files rather than presenting it as a general writing blog.
 
 The site is generated from every top-level Markdown file in the repository. New or updated Markdown files are included automatically the next time the Pages workflow runs; article pages and the archive index are generated together.
 

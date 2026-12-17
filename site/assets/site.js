@@ -35,7 +35,7 @@
     });
     if (emptyState) emptyState.hidden = visibleCount > 0;
     if (status) {
-      status.textContent = `${visibleCount} ${visibleCount === 1 ? "note" : "notes"} shown`;
+      status.textContent = `${visibleCount} ${visibleCount === 1 ? "item" : "items"} shown`;
     }
   };
 

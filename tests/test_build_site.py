@@ -8,6 +8,27 @@ from scripts.build_site import build_site
 
 
 class BuildSiteTests(unittest.TestCase):
+    def test_site_uses_brain_dumps_brand_and_prompt_collection_copy(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            source = Path(temporary) / "documents"
+            output = Path(temporary) / "published"
+            source.mkdir()
+            (source / "work-prompt.md").write_text(
+                "# Work prompt\n\nA prompt used in my work.\n",
+                encoding="utf-8",
+            )
+
+            build_site(source, output)
+
+            homepage = (output / "index.html").read_text(encoding="utf-8")
+            article = (output / "articles" / "work-prompt" / "index.html").read_text(encoding="utf-8")
+            self.assertIn("Brain dumps — Prompts from my work", homepage)
+            self.assertIn("Prompts I've used", homepage)
+            self.assertIn("All prompts", homepage)
+            self.assertNotIn("Fieldnotes", homepage + article)
+            self.assertIn("Work prompt — Brain dumps", article)
+            self.assertIn("Brain dumps home", article)
+
     def test_new_markdown_file_is_added_to_archive_and_rendered(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             source = Path(temporary) / "documents"
