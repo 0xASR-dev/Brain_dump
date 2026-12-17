@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f4ef">
+    <meta name="description" content="A small, growing archive of notes, prompts, and practical guides.">
+    <title>Fieldnotes — Ideas worth keeping</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;450;500;550;600;650;700&display=swap" rel="stylesheet">
+    <link rel="icon" href="./assets/mark.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./assets/site.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
+    <script src="./assets/site.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header" id="top">
+      <a class="brand" href="./" aria-label="Fieldnotes home">
+        <img src="./assets/mark.svg" width="32" height="32" alt="">
+        <span>fieldnotes<span class="brand__period">.</span></span>
+      </a>
+      <nav class="site-nav" aria-label="Main navigation">
+        <a href="#archive">Writing</a>
+        <a href="#subjects">Subjects</a>
+        <a href="#about">About this archive</a>
+      </nav>
+      <button class="theme-toggle" type="button" aria-label="Switch to dark theme" aria-pressed="false" data-theme-toggle>
+        <span class="theme-toggle__icon" aria-hidden="true"></span>
+      </button>
+    </header>
+
+    <main id="main">
+      <section class="hero section-shell" aria-labelledby="hero-title">
+        <div class="hero__copy">
+          <p class="eyebrow hero__eyebrow"><span class="status-dot" aria-hidden="true"></span>A living archive of things figured out</p>
+          <h1 id="hero-title">Thoughts, prompts <span class="hero__inline-art" aria-hidden="true"><img src="./assets/mark.svg" alt=""></span> and useful detours.</h1>
+          <div class="hero__bottom">
+            <p class="hero__description" data-scrub-text>Notes on building, learning, and making sense of the things along the way.</p>
+            <div class="hero__actions">
+              <a class="button button--primary" href="#archive">Browse the archive <span aria-hidden="true">↓</span></a>
+              <a class="button button--quiet" href="$latest_href">Latest note <span aria-hidden="true">↗</span></a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="ticker" aria-label="Archive subjects">
+        <div class="ticker__track">
+          <div class="ticker__group">$marquee_items</div>
+          <div class="ticker__group" aria-hidden="true">$marquee_items</div>
+        </div>
+      </section>
+
+      <section class="feature-section section-shell" aria-labelledby="feature-title">
+        <div class="section-heading section-heading--row">
+          <div>
+            <p class="eyebrow">Worth a closer look</p>
+            <h2 id="feature-title">On the desk</h2>
+          </div>
+          <div class="carousel-controls" data-carousel-controls aria-label="Featured notes">
+            <button type="button" data-carousel-prev aria-label="Previous featured note">←</button>
+            <span data-carousel-count aria-live="polite">01 / 01</span>
+            <button type="button" data-carousel-next aria-label="Next featured note">→</button>
+          </div>
+        </div>
+        <div class="feature-carousel" data-carousel>
+          $feature_items
+          <p class="empty-state" data-feature-empty hidden>No documents to feature yet.</p>
+        </div>
+      </section>
+
+      <section class="archive-section section-shell" id="archive" aria-labelledby="archive-title">
+        <div class="archive-intro" data-pin-title>
+          <p class="eyebrow">The whole collection</p>
+          <h2 id="archive-title">Ideas, kept<br>within reach.</h2>
+          <p class="archive-intro__count"><span>$article_count</span> documents, and counting.</p>
+          <label class="search-field">
+            <span class="visually-hidden">Search the archive</span>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg>
+            <input type="search" placeholder="Find a note..." data-search-input>
+            <kbd>/</kbd>
+          </label>
+        </div>
+        <div class="archive-content" data-scroll-gallery>
+          <div class="archive-toolbar">
+            <p class="eyebrow">Latest updates</p>
+            <button class="clear-filter" type="button" data-clear-filter hidden>Clear filter</button>
+          </div>
+          <div class="archive-grid" data-archive-grid>
+            $archive_cards
+          </div>
+          $archive_empty
+        </div>
+      </section>
+
+      <section class="subjects-section section-shell" id="subjects" aria-labelledby="subjects-title">
+        <div class="subjects-heading">
+          <p class="eyebrow">Follow a thread</p>
+          <h2 id="subjects-title">Different paths,<br>same curiosity.</h2>
+        </div>
+        <div class="subjects-list" data-subjects-list>
+          $category_items
+          <p class="empty-state" data-subjects-empty hidden>Subjects appear as the archive grows.</p>
+        </div>
+      </section>
+
+      <section class="closing-section section-shell" id="about">
+        <div class="closing-section__art" aria-hidden="true"><span></span><i></i></div>
+        <div class="closing-section__copy">
+          <p class="eyebrow">An open notebook</p>
+          <p class="closing-section__line">A place for the useful things that are too good to leave in a folder.</p>
+          <a class="button button--light" href="#top">Back to the beginning <span aria-hidden="true">↑</span></a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer section-shell">
+      <a class="brand brand--footer" href="./"><img src="./assets/mark.svg" width="28" height="28" alt=""><span>fieldnotes<span class="brand__period">.</span></span></a>
+      <p>Written down. Still becoming.</p>
+      <a href="#top">Back to top ↑</a>
+    </footer>
+  </body>
+</html>
